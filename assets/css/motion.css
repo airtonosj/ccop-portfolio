@@ -1,0 +1,210 @@
+/* ===========================================================================
+   PORTFÓLIO CCOP — movimento
+   ---------------------------------------------------------------------------
+   Regras (das skills de Emil Kowalski, ver README):
+   - Só transform (translate/scale), opacity e clip-path. Nada de
+     `transition: all`, nada de animar width/height/top/left/cor de fundo.
+   - Curvas: --ease-out para entradas e respostas; --ease-in-out para o que
+     já está na tela e muda de lugar. Nunca ease-in.
+   - Uma entrada coreografada (a abertura). O resto do movimento ou explica
+     (o fluxo), ou acompanha a rolagem quadro a quadro (texto do setor,
+     rodapé), ou responde a um toque (botões).
+   - O que NÃO anima, de propósito: seções de rotinas, quadro e manuais
+     (são dados para ler), contadores, o ponto "ao vivo", o menu desktop.
+
+   O <head> põe data-motion="full" ou "reduced" no <html>:
+   - "reduced" quando o sistema pede menos movimento → tudo vira fade curto.
+   - "full" sempre que ?tv=1: no telão o movimento é o conteúdo.
+   Sem JavaScript não há data-motion, e o site aparece parado e inteiro.
+   =========================================================================== */
+
+/* ---- Resposta ao toque (todas as preferências: é feedback, não enfeite) -- */
+.btn, .filter, .menu-btn {
+  transition:
+    scale 160ms var(--ease-out),
+    background-color 200ms var(--ease-out),
+    border-color 200ms var(--ease-out),
+    color 200ms var(--ease-out);
+}
+.btn:active, .filter:active, .menu-btn:active { scale: .97; }
+
+/* Hover só onde existe ponteiro de verdade (no toque, :hover gruda). */
+@media (hover: hover) and (pointer: fine) {
+  .btn .arw, .sys__go .arw, .docs__arw { transition: translate 200ms var(--ease-out); }
+  .btn--gold:hover { background: var(--gold-soft); }
+  .btn--ghost:hover { border-color: var(--gold); color: var(--gold); }
+  .btn--line:hover { background: var(--navy); color: var(--gold); }
+  .btn:hover .arw { translate: 3px 0; }
+  .btn[href^="#"]:hover .arw { translate: 0 3px; }
+  .nav > a:not(.btn) { transition: color 160ms var(--ease-out); }
+  .nav > a:not(.btn):hover { color: #fff; }
+  .filter:hover { border-color: var(--navy); }
+  .sys { transition: border-color 240ms var(--ease-out), background-color 240ms var(--ease-out); }
+  .sys:hover { border-color: rgba(255, 196, 0, .5); background-color: rgba(255, 255, 255, .03); }
+  .sys:hover .sys__go .arw { translate: 4px 0; }
+  .docs a b { transition: color 160ms var(--ease-out); }
+  .docs a:hover b { color: var(--navy); }
+  .docs a:hover .docs__arw { translate: 0 3px; }
+}
+
+/* ---- Cabeçalho: o fundo translúcido aparece ao rolar --------------------- */
+.site-header::before, .site-header::after { transition: opacity 240ms var(--ease-out); }
+
+/* Menu do celular: cai 8px a partir do cabeçalho, de onde veio. */
+@media (max-width: 1080px) {
+  .nav {
+    translate: 0 -8px;
+    transition: opacity 180ms var(--ease-out), translate 220ms var(--ease-out), visibility 0s 220ms;
+  }
+  .nav[data-open] {
+    translate: 0 0;
+    transition: opacity 180ms var(--ease-out), translate 220ms var(--ease-out), visibility 0s;
+  }
+}
+
+/* ---- Abertura: a única entrada coreografada -------------------------------
+   Papel          Elemento                 Início   Duração
+   Decoração      grade e brilho           0        1400ms (só opacidade)
+   Apoio          linha "ao vivo"          60ms     600ms
+   Protagonista   título, linha a linha    120ms    700ms  (+110ms por linha)
+   Apoio          texto de abertura        480ms    700ms
+   Apoio          botões                   560ms    700ms
+   Decoração      números                  720ms    800ms
+   Nada bloqueia: os botões já recebem clique durante a entrada. */
+@keyframes rise-line { from { translate: 0 108%; } }
+@keyframes fade-up   { from { opacity: 0; translate: 0 14px; } }
+@keyframes fade-in   { from { opacity: 0; } }
+
+[data-motion="full"] .hero__grid,
+[data-motion="full"] .hero__glow { animation: fade-in 1400ms var(--ease-out) both; }
+[data-motion="full"] .hero__top { animation: fade-in 600ms var(--ease-out) 60ms both; }
+[data-motion="full"] .hero__title .line > span {
+  animation: rise-line 700ms var(--ease-out) both;
+  animation-delay: calc(120ms + var(--i, 0) * 110ms);
+}
+[data-motion="full"] .hero__lead { animation: fade-up 700ms var(--ease-out) 480ms both; }
+[data-motion="full"] .hero__cta { animation: fade-up 700ms var(--ease-out) 560ms both; }
+[data-motion="full"] .metrics { animation: fade-in 800ms var(--ease-out) 720ms both; }
+
+[data-motion="reduced"] .hero__in { animation: fade-in 300ms ease both; }
+
+/* ---- Movimento ligado à rolagem (CSS nativo, fora da thread principal) ----
+   Chrome/Edge 115+, Safari 26+. Onde não há suporte (Firefox, hoje), estas
+   regras somem e a página fica parada, sem perder nada. */
+@supports (animation-timeline: view()) {
+  /* A abertura recua enquanto a próxima seção sobe por cima dela. */
+  [data-motion="full"] .hero { view-timeline: --hero block; }
+  [data-motion="full"] .hero__in {
+    animation: hero-out linear both;
+    animation-timeline: --hero;
+    animation-range: exit 0% exit 100%;
+  }
+  [data-motion="full"] .hero__glow {
+    animation: fade-in 1400ms var(--ease-out) both, glow-out linear both;
+    animation-timeline: auto, --hero;
+    animation-range: normal, exit 0% exit 100%;
+  }
+  @keyframes hero-out { to { translate: 0 24vh; opacity: 0; } }
+  @keyframes glow-out { to { translate: 0 30vh; } }
+
+  /* O texto do setor acende palavra por palavra no ritmo da leitura.
+     main.js só quebra em palavras quando este bloco vale. */
+  [data-motion="full"] [data-words] .w {
+    animation: word-on linear both;
+    animation-timeline: view();
+    animation-range: cover 12% cover 42%;
+  }
+  @keyframes word-on { from { opacity: .14; } }
+
+  /* Assinatura do rodapé desliza conforme entra. */
+  [data-motion="full"] .site-footer__big {
+    animation: big-in linear both;
+    animation-timeline: view();
+    animation-range: entry 0% cover 55%;
+  }
+  @keyframes big-in { from { translate: -7% 0; } }
+}
+
+/* ---- Fluxo: a etapa ativa acende o texto e troca a ilustração -------------
+   main.js põe data-flow-ready quando assume; sem ele, tudo fica visível. */
+[data-flow-ready] .flow__text { transition: opacity 400ms var(--ease-out); }
+[data-flow-ready] .flow__text:not([data-active]) { opacity: .28; }
+[data-flow-ready] .flow__segs i { transition: scale 500ms var(--ease-in-out); }
+
+/* Troca das ilustrações. A que sai some rápido; a que entra é revelada de
+   baixo para cima (clip-path, recomendação "scroll reveal" das skills). O
+   inset negativo deixa a sombra de fora do recorte. */
+[data-flow-ready] .flow__fig {
+  transition: opacity 240ms var(--ease-out), visibility 0s 240ms;
+}
+[data-flow-ready] .flow__fig[data-active] {
+  transition: opacity 300ms var(--ease-out), visibility 0s;
+}
+[data-motion="full"] [data-flow-ready] .flow__fig .vis {
+  clip-path: inset(100% -90px -90px -90px round 18px);
+  transition: clip-path 0s 260ms;
+}
+[data-motion="full"] [data-flow-ready] .flow__fig[data-active] .vis {
+  clip-path: inset(-90px -90px -90px -90px round 18px);
+  transition: clip-path 760ms var(--ease-in-out);
+}
+
+/* Coreografia interna de cada ilustração: cada peça tem seu --d (atraso).
+   Só roda com a seção na tela (data-inview), para não acontecer escondida.
+   Ao sair, tudo volta na hora (sem atraso) e fica pronto para a próxima. */
+[data-motion="full"] [data-flow-ready] .flow__fig .in,
+[data-motion="full"] [data-flow-ready] .flow__fig .in-pop,
+[data-motion="full"] [data-flow-ready] .flow__fig .in-stamp {
+  opacity: 0;
+  transition: opacity 120ms linear, translate 0s 120ms, scale 0s 120ms;
+}
+[data-motion="full"] [data-flow-ready] .flow__fig .in { translate: 0 10px; }
+[data-motion="full"] [data-flow-ready] .flow__fig .in-pop { scale: .94; }
+[data-motion="full"] [data-flow-ready] .flow__fig .in-stamp { scale: 1.12; }
+[data-motion="full"] [data-flow-ready] .flow__fig .in-x { scale: 0 1; transform-origin: left; transition: scale 0s 120ms; }
+[data-motion="full"] [data-flow-ready] .flow__fig .in-y { scale: 1 0; transform-origin: bottom; transition: scale 0s 120ms; }
+[data-motion="full"] [data-flow-ready] .flow__fig .in-wipe { clip-path: inset(0 100% 0 0); transition: clip-path 0s 120ms; }
+
+/* .in sobe 10px; .in-pop só cresce. Peças centralizadas por translate
+   (plaqueta, celular, documento) usam .in-pop, nunca .in. */
+[data-motion="full"] [data-flow-ready][data-inview] .flow__fig[data-active] .in {
+  opacity: 1; translate: 0 0;
+  transition: opacity 420ms var(--ease-out) var(--d, 0ms), translate 560ms var(--ease-out) var(--d, 0ms);
+}
+[data-motion="full"] [data-flow-ready][data-inview] .flow__fig[data-active] .in-pop {
+  opacity: 1; scale: 1;
+  transition: opacity 420ms var(--ease-out) var(--d, 0ms), scale 560ms var(--ease-out) var(--d, 0ms);
+}
+[data-motion="full"] [data-flow-ready][data-inview] .flow__fig[data-active] .in-stamp {
+  opacity: 1; scale: 1;
+  transition: opacity 200ms var(--ease-out) var(--d, 0ms), scale 420ms var(--ease-out) var(--d, 0ms);
+}
+[data-motion="full"] [data-flow-ready][data-inview] .flow__fig[data-active] :is(.in-x, .in-y) {
+  scale: 1 1;
+  transition: scale 620ms var(--ease-out) var(--d, 0ms);
+}
+[data-motion="full"] [data-flow-ready][data-inview] .flow__fig[data-active] .in-wipe {
+  clip-path: inset(0 0 0 0);
+  transition: clip-path 1100ms var(--ease-in-out) var(--d, 0ms);
+}
+
+/* Linha de leitura que varre o QR uma vez. */
+.scan { display: none; }
+[data-motion="full"] [data-flow-ready][data-inview] .flow__fig[data-active] .scan {
+  display: block;
+  animation: scan 900ms var(--ease-in-out) 420ms both;
+}
+@keyframes scan {
+  0%   { translate: 0 0; opacity: 0; }
+  12%  { opacity: 1; }
+  88%  { opacity: 1; }
+  100% { translate: 0 98px; opacity: 0; }
+}
+
+/* ---- Menos transparência pedida pelo sistema ----------------------------- */
+@media (prefers-reduced-transparency: reduce) {
+  .site-header::before {
+    background: var(--night);
+    -webkit-backdrop-filter: none; backdrop-filter: none;
+  }
+}
